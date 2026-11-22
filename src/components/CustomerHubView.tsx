@@ -84,6 +84,7 @@ export function CustomerHubView({
     if (!currentUser) return reports.slice(-6).reverse();
     const owned = reports.filter(
       (r) =>
+        (r.ownerUid && r.ownerUid === currentUser.id) ||
         r.ownerEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
         r.submittedBy === currentUser.name,
     );
@@ -94,6 +95,7 @@ export function CustomerHubView({
     if (!currentUser) return wasteRecords.slice(-6).reverse();
     const owned = wasteRecords.filter(
       (w) =>
+        (w.ownerUid && w.ownerUid === currentUser.id) ||
         w.ownerEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
         w.submittedBy === currentUser.name,
     );
@@ -140,10 +142,11 @@ export function CustomerHubView({
     setAmountKg('150');
   }
 
-  const canModifyItem = (ownerEmail?: string, submittedBy?: string) => {
+  const canModifyItem = (ownerUid?: string, ownerEmail?: string, submittedBy?: string) => {
     if (!currentUser) return false;
     if (currentUser.role === 'Admin') return true;
     return (
+      Boolean(ownerUid && ownerUid === currentUser.id) ||
       ownerEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
       submittedBy === currentUser.name
     );
@@ -571,7 +574,7 @@ export function CustomerHubView({
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-zinc-800">
               {myReports.map((r) => {
-                const editable = !r.resolved && canModifyItem(r.ownerEmail, r.submittedBy);
+                const editable = !r.resolved && canModifyItem(r.ownerUid, r.ownerEmail, r.submittedBy);
                 return (
                   <div key={r.id} className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs">
                     <div className="min-w-0 space-y-1">
@@ -634,7 +637,7 @@ export function CustomerHubView({
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-zinc-800">
               {myWaste.map((w) => {
-                const editable = !w.collected && canModifyItem(w.ownerEmail, w.submittedBy);
+                const editable = !w.collected && canModifyItem(w.ownerUid, w.ownerEmail, w.submittedBy);
                 return (
                   <div key={w.id} className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs">
                     <div className="min-w-0 space-y-1">

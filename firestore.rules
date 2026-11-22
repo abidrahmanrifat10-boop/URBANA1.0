@@ -1,0 +1,341 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --------------------------------------------------------
+    // Core Identity & Validation Primitives
+    // --------------------------------------------------------
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Strict Single-Admin check: explicit admins doc OR bootstrapped verified admin email
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'abidrahmanrifat10@gmail.com'
+      );
+    }
+
+    function isValidArea(area) {
+      return area in [
+        'Shaheb Bazar',
+        'Zero Point',
+        'Rail Gate',
+        'Laxmipur',
+        'Court',
+        'Kazla',
+        'Talaimari',
+        'Vodra'
+      ];
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Traffic',
+        'Road Damage',
+        'Waterlogging',
+        'Pollution',
+        'Street Light',
+        'Other'
+      ];
+    }
+
+    function isValidWasteType(wt) {
+      return wt in ['Household', 'Plastic', 'Organic', 'Construction', 'Mixed'];
+    }
+
+    // --------------------------------------------------------
+    // Entity Validation Helpers (Anti-Update-Gap)
+    // --------------------------------------------------------
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.role in ['Admin', 'Customer']
+        && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCityReport(data) {
+      return data.keys().hasAll([
+        'numericId', 'ownerUid', 'submittedBy', 'area', 'category',
+        'description', 'priority', 'resolved', 'createdDateLabel', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'numericId', 'ownerUid', 'submittedBy', 'area', 'category',
+          'description', 'priority', 'resolved', 'createdDateLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.numericId is int && data.numericId >= 1 && data.numericId <= 9999999
+        && isValidId(data.ownerUid)
+        && data.submittedBy is string && data.submittedBy.size() >= 1 && data.submittedBy.size() <= 60
+        && isValidArea(data.area)
+        && isValidCategory(data.category)
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 240
+        && data.priority is int && data.priority >= 1 && data.priority <= 4
+        && data.resolved is bool
+        && data.createdDateLabel is string && data.createdDateLabel.size() >= 1 && data.createdDateLabel.size() <= 24
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWasteRecord(data) {
+      return data.keys().hasAll([
+        'numericId', 'ownerUid', 'submittedBy', 'area', 'wasteType',
+        'amountKg', 'urgency', 'notes', 'collected', 'createdDateLabel', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'numericId', 'ownerUid', 'submittedBy', 'area', 'wasteType',
+          'amountKg', 'urgency', 'notes', 'collected', 'createdDateLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.numericId is int && data.numericId >= 1 && data.numericId <= 9999999
+        && isValidId(data.ownerUid)
+        && data.submittedBy is string && data.submittedBy.size() >= 1 && data.submittedBy.size() <= 60
+        && isValidArea(data.area)
+        && isValidWasteType(data.wasteType)
+        && data.amountKg is int && data.amountKg >= 1 && data.amountKg <= 100000
+        && data.urgency is int && data.urgency >= 1 && data.urgency <= 4
+        && data.notes is string && data.notes.size() <= 240
+        && data.collected is bool
+        && data.createdDateLabel is string && data.createdDateLabel.size() >= 1 && data.createdDateLabel.size() <= 24
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoadLink(data) {
+      return data.keys().hasAll(['areaA', 'areaB', 'km', 'visibility', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['areaA', 'areaB', 'km', 'visibility', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.areaA is int && data.areaA >= 0 && data.areaA <= 7
+        && data.areaB is int && data.areaB >= 0 && data.areaB <= 7
+        && data.areaA != data.areaB
+        && data.km is int && data.km >= 1 && data.km <= 10000
+        && data.visibility == 'public'
+        && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSystemConfig(data) {
+      return data.keys().hasAll(['visibility', 'intakeOpen', 'autoEscalateCritical', 'maintenanceBanner', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['visibility', 'intakeOpen', 'autoEscalateCritical', 'maintenanceBanner', 'updatedBy', 'updatedAt'])
+        && data.visibility == 'public'
+        && data.intakeOpen is bool
+        && data.autoEscalateCritical is bool
+        && data.maintenanceBanner is string && data.maintenanceBanner.size() <= 180
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 60
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'action', 'target', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorName', 'action', 'target', 'createdAt'])
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 60
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.target is string && data.target.size() >= 1 && data.target.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    // --------------------------------------------------------
+    // Collection Rules
+    // --------------------------------------------------------
+
+    // Connectivity probe document (read-only)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // User Profiles (PII isolated to owner or sole Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'Customer' || isAdmin());
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])) ||
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // Explicit Admin Marker
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, write: if false;
+    }
+
+    // CityPulse Civic Issue Reports
+    match /cityReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidCityReport(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().resolved == false);
+
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidCityReport(incoming())
+        && isAdmin()
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().numericId == existing().numericId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['description', 'priority', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(reportId)
+        && (isAdmin() || (existing().ownerUid == request.auth.uid && existing().resolved == false));
+    }
+
+    // WasteX Collection Points
+    match /wasteRecords/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidWasteRecord(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().collected == false);
+
+      allow update: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidWasteRecord(incoming())
+        && isAdmin()
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().numericId == existing().numericId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['collected', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['amountKg', 'urgency', 'notes', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(recordId)
+        && (isAdmin() || (existing().ownerUid == request.auth.uid && existing().collected == false));
+    }
+
+    // Rajshahi Road Network Links (non-PII routing data)
+    match /roadLinks/{roadId} {
+      allow get: if isValidId(roadId) && existing().visibility == 'public';
+      allow list: if resource.data.visibility == 'public';
+
+      allow create: if isAdmin()
+        && isValidId(roadId)
+        && isValidRoadLink(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(roadId)
+        && isValidRoadLink(incoming())
+        && incoming().areaA == existing().areaA
+        && incoming().areaB == existing().areaB
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['km', 'updatedByUid', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(roadId);
+    }
+
+    // Global Governance Settings (non-PII operational policy)
+    match /systemConfig/{configId} {
+      allow get: if isValidId(configId) && existing().visibility == 'public';
+      allow list: if resource.data.visibility == 'public';
+
+      allow create: if isAdmin()
+        && configId == 'global'
+        && isValidSystemConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && configId == 'global'
+        && isValidSystemConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'intakeOpen', 'autoEscalateCritical', 'maintenanceBanner', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Immutable Admin Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}

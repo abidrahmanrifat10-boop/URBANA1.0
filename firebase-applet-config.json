@@ -3,6 +3,7 @@
   "appId": "1:242939269314:web:ad4e5e5e4ab81a9ba0ab5b",
   "apiKey": "AIzaSyBzAS2ECydXnCmQ_vWq2tCjA6jnkTC4kEE",
   "authDomain": "gen-lang-client-0681002291.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-urbanasmartcity-51da3ece-eaa6-4e9c-8189-45879d45ab52",
   "storageBucket": "gen-lang-client-0681002291.firebasestorage.app",
   "messagingSenderId": "242939269314",
   "measurementId": "",

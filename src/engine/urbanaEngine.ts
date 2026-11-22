@@ -98,6 +98,7 @@ export interface CityReport {
   resolved: boolean;
   submittedBy?: string;
   ownerEmail?: string;
+  ownerUid?: string;
   createdAt?: string;
 }
 
@@ -111,6 +112,7 @@ export interface WasteRecord {
   collected: boolean;
   submittedBy?: string;
   ownerEmail?: string;
+  ownerUid?: string;
   createdAt?: string;
 }
 

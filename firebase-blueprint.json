@@ -1,0 +1,374 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered URBANA user account profile with strict single-admin RBAC.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User full display name",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address (PII)",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Admin", "Customer"],
+          "description": "Access role; only sole admin holds Admin"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Account activity status controlled by Admin"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "status", "createdAt", "updatedAt"]
+    },
+    "AdminSeat": {
+      "title": "AdminSeat",
+      "description": "Optional explicit admin membership marker document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "CityReportDoc": {
+      "title": "CityReportDoc",
+      "description": "Civic issue report stored in Firestore and synchronized with CityPulse.",
+      "type": "object",
+      "properties": {
+        "numericId": {
+          "type": "integer",
+          "description": "Sequential CityPulse report ID"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submittedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "area": {
+          "type": "string",
+          "enum": [
+            "Shaheb Bazar",
+            "Zero Point",
+            "Rail Gate",
+            "Laxmipur",
+            "Court",
+            "Kazla",
+            "Talaimari",
+            "Vodra"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Traffic",
+            "Road Damage",
+            "Waterlogging",
+            "Pollution",
+            "Street Light",
+            "Other"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "priority": {
+          "type": "integer",
+          "description": "1=Low, 2=Medium, 3=High, 4=Critical"
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "createdDateLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "numericId",
+        "ownerUid",
+        "submittedBy",
+        "area",
+        "category",
+        "description",
+        "priority",
+        "resolved",
+        "createdDateLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WasteRecordDoc": {
+      "title": "WasteRecordDoc",
+      "description": "Waste collection point record stored in Firestore and synchronized with WasteX.",
+      "type": "object",
+      "properties": {
+        "numericId": {
+          "type": "integer",
+          "description": "Sequential WasteX record ID"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submittedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "area": {
+          "type": "string",
+          "enum": [
+            "Shaheb Bazar",
+            "Zero Point",
+            "Rail Gate",
+            "Laxmipur",
+            "Court",
+            "Kazla",
+            "Talaimari",
+            "Vodra"
+          ]
+        },
+        "wasteType": {
+          "type": "string",
+          "enum": ["Household", "Plastic", "Organic", "Construction", "Mixed"]
+        },
+        "amountKg": {
+          "type": "integer",
+          "description": "Estimated weight in kg (1-100000)"
+        },
+        "urgency": {
+          "type": "integer",
+          "description": "1=Low, 2=Medium, 3=High, 4=Critical"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "collected": {
+          "type": "boolean"
+        },
+        "createdDateLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "numericId",
+        "ownerUid",
+        "submittedBy",
+        "area",
+        "wasteType",
+        "amountKg",
+        "urgency",
+        "notes",
+        "collected",
+        "createdDateLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoadLinkDoc": {
+      "title": "RoadLinkDoc",
+      "description": "Undirected weighted road edge between two Rajshahi zones.",
+      "type": "object",
+      "properties": {
+        "areaA": {
+          "type": "integer"
+        },
+        "areaB": {
+          "type": "integer"
+        },
+        "km": {
+          "type": "integer"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["areaA", "areaB", "km", "visibility", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "SystemConfigDoc": {
+      "title": "SystemConfigDoc",
+      "description": "Global governance settings controlled exclusively by the sole Admin.",
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "intakeOpen": {
+          "type": "boolean"
+        },
+        "autoEscalateCritical": {
+          "type": "boolean"
+        },
+        "maintenanceBanner": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "visibility",
+        "intakeOpen",
+        "autoEscalateCritical",
+        "maintenanceBanner",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AuditLogDoc": {
+      "title": "AuditLogDoc",
+      "description": "Immutable admin action audit entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorUid", "actorName", "action", "target", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles isolated by UID; readable only by owner or sole Admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminSeat" },
+      "description": "Explicit admin seat markers."
+    },
+    "/cityReports/{reportId}": {
+      "schema": { "$ref": "#/entities/CityReportDoc" },
+      "description": "Rajshahi civic issue reports owned by submitting user UID and managed by Admin."
+    },
+    "/wasteRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/WasteRecordDoc" },
+      "description": "Rajshahi waste pickup requests owned by submitting user UID and managed by Admin."
+    },
+    "/roadLinks/{roadId}": {
+      "schema": { "$ref": "#/entities/RoadLinkDoc" },
+      "description": "Rajshahi road network links managed by Admin and readable for routing."
+    },
+    "/systemConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfigDoc" },
+      "description": "Citywide intake and escalation rules."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogDoc" },
+      "description": "Admin-only immutable audit trail."
+    }
+  }
+}
